@@ -14,11 +14,7 @@ class PerProviderData
 {
 public:
     PerProviderData() = delete;
-  
-    PerProviderData(Manager& mgr) : m_mgr(mgr)
-    {
-    }
-
+    PerProviderData(Manager& mgr) : m_mgr(mgr) {}
     ~PerProviderData();
 
     Manager& m_mgr;
@@ -66,15 +62,31 @@ protected:
     std::size_t m_align = 0;
 };
 
+template <typename T>
+class Member : public MemberBase
+{
+public:
+    Member(Manager& mgr, const char* name);
+
+    T& get(Provider* provider);
+    T& set(Provider* provider, T newval);
+
+    virtual void construct(std::byte* memBase);
+    virtual void destruct(std::byte* memBase);
+
+private:
+    std::uintptr_t alignUp(std::uintptr_t addr, std::size_t align) const
+    {
+        return (addr + (align - 1)) & ~(align - 1);
+    }
+};
+
 class Manager
 {
 public:
     void addMember(MemberBase* pMember);
 
-    std::byte* allocate()
-    {
-        return new std::byte[m_currentOffset];
-    }
+    std::byte* allocate();
 
     void construct_all(std::byte* pMem);
     void destruct_all(std::byte* pMem);
@@ -83,53 +95,6 @@ public:
     MemberBase* m_pTail = static_cast<MemberBase*>(&m_fakeHead);
 
     std::uintptr_t m_currentOffset = 0;
-};
-
-template <typename T>
-class Member : public MemberBase
-{
-public:
-    Member(Manager& mgr, const char* name) : MemberBase(mgr, name)
-    {
-        m_size = sizeof(T);
-        m_align = alignof(T);
-
-        mgr.m_currentOffset = alignUp(mgr.m_currentOffset, alignof(T));
-        m_offset = mgr.m_currentOffset;
-        mgr.m_currentOffset += sizeof(T);
-    }
-
-    T& get(Provider* provider)
-    {
-        return *(T*)MemberBase::get(provider);
-    }
-
-    T& set(Provider* provider, T newval)
-    {
-        auto &val = *(T*)MemberBase::get(provider);
-        val = newval;
-        return val;
-    }
-
-    virtual void construct(std::byte* memBase)
-    {
-        // NOTE: 'memBase' is the base of the entire memory block!
-        //  We add the offset to get to our location.
-        new(memBase+m_offset) T();
-    }
-
-    virtual void destruct(std::byte* memBase)
-    {
-        // NOTE: 'memBase' is the base of the entire memory block!
-        //  We add the offset to get to our location.
-        reinterpret_cast<T*>(memBase+m_offset)->~T();
-    }
-
-private:
-    std::uintptr_t alignUp(std::uintptr_t addr, std::size_t align) const
-    {
-        return (addr+(align-1)) & ~(align-1);
-    }
 };
 
 PerProviderData::~PerProviderData()
@@ -143,6 +108,11 @@ void Manager::addMember(MemberBase* pMember)
     m_pTail->m_pNext = pMember;
     pMember->m_pPrev = m_pTail;
     m_pTail = pMember;
+}
+
+std::byte* Manager::allocate()
+{
+    return new std::byte[m_currentOffset];
 }
 
 void Manager::construct_all(std::byte* pMem)
@@ -178,6 +148,50 @@ std::byte* MemberBase::get(Provider* provider)
 
     return ppd.m_data + m_offset;
 }
+
+template <typename T>
+Member<T>::Member(Manager& mgr, const char* name) : MemberBase(mgr, name)
+{
+    m_size = sizeof(T);
+    m_align = alignof(T);
+
+    mgr.m_currentOffset = alignUp(mgr.m_currentOffset, alignof(T));
+    m_offset = mgr.m_currentOffset;
+    mgr.m_currentOffset += sizeof(T);
+}
+
+/////////////
+template <typename T>
+T& Member<T>::get(Provider* provider)
+{
+    return *(T*)MemberBase::get(provider);
+}
+
+template <typename T>
+T& Member<T>::set(Provider* provider, T newval)
+{
+    auto& val = *(T*)MemberBase::get(provider);
+    val = newval;
+    return val;
+}
+
+template <typename T>
+void Member<T>::construct(std::byte* memBase)
+{
+    // NOTE: 'memBase' is the base of the entire memory block!
+    //  We add the offset to get to our location.
+    new(memBase + m_offset) T();
+}
+
+template <typename T>
+void Member<T>::destruct(std::byte* memBase)
+{
+    // NOTE: 'memBase' is the base of the entire memory block!
+    //  We add the offset to get to our location.
+    reinterpret_cast<T*>(memBase + m_offset)->~T();
+}
+
+/////////////
 
 class AClass
 {
