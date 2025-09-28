@@ -1,42 +1,60 @@
 // PerProvider.cpp
 //
 
+#include <cstddef>
+#include <iostream>
+
 using namespace std;
 
 class Manager;
-class Member;
+class MemberBase;
 
 struct DLinkedListNode
 {
-    Member *m_pPrev = nullptr;
-    Member *m_pNext = nullptr;
+    MemberBase *m_pPrev = nullptr;
+    MemberBase *m_pNext = nullptr;
 };
 
-class Member : public DLinkedListNode
+class MemberBase : public DLinkedListNode
 {
 public:
-    Member(Manager& mgr, const char* name);
+    MemberBase() = delete;
+    MemberBase(Manager& mgr, const char* name);
+
+protected:
+    std::size_t m_align;
 
 private:
     const char* m_name;
 };
 
+template <typename T>
+class Member : public MemberBase
+{
+public:
+    Member(Manager& mgr, const char* name) : MemberBase(mgr, name)
+    {
+        m_align = alignof(T);
+        cout << "alignof(T) = " << m_align << endl;
+    }
+};
+
 class Manager
 {
 public:
-    void addMember(Member* pMember);
+    void addMember(MemberBase* pMember);
     DLinkedListNode m_fakeHead;
-    Member* m_pTail = static_cast<Member*>(&m_fakeHead);
+    MemberBase* m_pTail = static_cast<MemberBase*>(&m_fakeHead);
 };
 
-void Manager::addMember(Member* pMember)
+void Manager::addMember(MemberBase* pMember)
 {
     m_pTail->m_pNext = pMember;
     pMember->m_pPrev = m_pTail;
     m_pTail = pMember;
 }
 
-Member::Member(Manager &mgr, const char* name) : m_name(name)
+MemberBase::MemberBase(Manager &mgr, const char* name) : m_name(name)
 {
     mgr.addMember(this);
 }
@@ -45,13 +63,15 @@ class Test
 {
 public:
     Manager m_mgr;
-    Member a{ m_mgr, "a" };
-    Member b{ m_mgr, "b" };
+    Member<char> a{ m_mgr, "a" };
+    Member<int> b{ m_mgr, "b" };
 };
 
 int main()
 {
     Test t;
+
+    cout << "sizeof(Member) = " << sizeof(Member<char>) << endl;
 
     return 0;
 }
