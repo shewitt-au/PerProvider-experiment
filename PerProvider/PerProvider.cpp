@@ -136,6 +136,20 @@ public:
     }
 };
 
+class BClass
+{
+public:
+    BClass()
+    {
+        cout << "BClass()\n";
+    }
+
+    ~BClass()
+    {
+        cout << "~BClass()\n";
+    }
+};
+
 class Test
 {
 public:
@@ -144,6 +158,7 @@ public:
     Member<int> b{ m_mgr, "b" };
     Member<double> c{ m_mgr, "c" };
     Member<AClass> d{ m_mgr, "d" };
+    Member<BClass> e{ m_mgr, "e" };
 };
 
 int main()
