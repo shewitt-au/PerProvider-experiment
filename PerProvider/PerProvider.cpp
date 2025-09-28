@@ -52,8 +52,8 @@ public:
     std::byte* get(Provider* provider);
     std::byte* set(Provider* provider);
 
-    virtual void construct(std::byte* mem) = 0;
-    virtual void destruct(std::byte* mem) = 0;
+    virtual void construct(std::byte* memBase) = 0;
+    virtual void destruct(std::byte* memBase) = 0;
 
     // Just for debugging
     const char* m_name;
@@ -111,14 +111,18 @@ public:
         return val;
     }
 
-    virtual void construct(std::byte* mem)
+    virtual void construct(std::byte* memBase)
     {
-        new(mem+m_offset) T();
+        // NOTE: 'memBase' is the base of the entire memory block!
+        //  We add the offset to get to our location.
+        new(memBase+m_offset) T();
     }
 
-    virtual void destruct(std::byte* mem)
+    virtual void destruct(std::byte* memBase)
     {
-        reinterpret_cast<T*>(mem+m_offset)->~T();
+        // NOTE: 'memBase' is the base of the entire memory block!
+        //  We add the offset to get to our location.
+        reinterpret_cast<T*>(memBase+m_offset)->~T();
     }
 
 private:
