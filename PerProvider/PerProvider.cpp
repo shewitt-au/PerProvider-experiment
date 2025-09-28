@@ -19,10 +19,7 @@ public:
     {
     }
 
-    ~PerProviderData()
-    {
-        // Incomplete
-    }
+    ~PerProviderData();
 
     Manager& m_mgr;
     std::byte* m_data = nullptr;
@@ -79,8 +76,8 @@ public:
         return new std::byte[m_currentOffset];
     }
 
-    void construct(std::byte* pMem);
-    void destruct(std::byte* pMem);
+    void construct_all(std::byte* pMem);
+    void destruct_all(std::byte* pMem);
 
     MemberBase::Links m_fakeHead;
     MemberBase* m_pTail = static_cast<MemberBase*>(&m_fakeHead);
@@ -116,12 +113,12 @@ public:
 
     virtual void construct(std::byte* mem)
     {
-        new(mem) T();
+        new(mem+m_offset) T();
     }
 
     virtual void destruct(std::byte* mem)
     {
-        reinterpret_cast<T*>(mem)->~T();
+        reinterpret_cast<T*>(mem+m_offset)->~T();
     }
 
 private:
@@ -131,6 +128,12 @@ private:
     }
 };
 
+PerProviderData::~PerProviderData()
+{
+    m_mgr.destruct_all(m_data);
+    m_data = nullptr;
+}
+
 void Manager::addMember(MemberBase* pMember)
 {
     m_pTail->m_pNext = pMember;
@@ -138,7 +141,7 @@ void Manager::addMember(MemberBase* pMember)
     m_pTail = pMember;
 }
 
-void Manager::construct(std::byte* pMem)
+void Manager::construct_all(std::byte* pMem)
 {
     for (MemberBase *p=m_fakeHead.m_pNext; p; p = p->m_pNext)
     {
@@ -146,7 +149,7 @@ void Manager::construct(std::byte* pMem)
     }
 }
 
-void Manager::destruct(std::byte* pMem)
+void Manager::destruct_all(std::byte* pMem)
 {
     for (MemberBase *p=m_pTail; p->m_pPrev; p=p->m_pPrev)
     {
@@ -166,7 +169,7 @@ std::byte* MemberBase::get(Provider* provider)
     if (!ppd.m_data) [[unlikely]]
     {
         ppd.m_data = ppd.m_mgr.allocate();
-        ppd.m_mgr.construct(ppd.m_data);
+        ppd.m_mgr.construct_all(ppd.m_data);
     }
 
     return ppd.m_data + m_offset;
@@ -177,13 +180,15 @@ class AClass
 public:
     AClass()
     {
-        cout << "AClass()\n";
+        cout << m_name << endl;
     }
 
     ~AClass()
     {
-        cout << "~AClass()\n";
+        cout << "~" << m_name << endl;
     }
+
+    const char* m_name = "AClass()";
 };
 
 class BClass
@@ -191,13 +196,15 @@ class BClass
 public:
     BClass()
     {
-        cout << "BClass()\n";
+        cout << m_name << endl;
     }
 
     ~BClass()
     {
-        cout << "~BClass()\n";
+        cout << "~" << m_name << endl;
     }
+
+    const char* m_name = "BClass()";
 };
 
 class Test
