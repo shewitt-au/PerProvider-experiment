@@ -160,7 +160,6 @@ Member<T>::Member(Manager& mgr, const char* name) : MemberBase(mgr, name)
     mgr.m_currentOffset += sizeof(T);
 }
 
-/////////////
 template <typename T>
 T& Member<T>::get(Provider* provider)
 {
@@ -191,7 +190,7 @@ void Member<T>::destruct(std::byte* memBase)
     reinterpret_cast<T*>(memBase + m_offset)->~T();
 }
 
-/////////////
+// ------ Testing code ------ //
 
 class AClass
 {
