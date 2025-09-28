@@ -19,8 +19,13 @@ public:
     {
     }
 
+    ~PerProviderData()
+    {
+        // Incomplete
+    }
+
     Manager& m_mgr;
-    void* m_data = nullptr;
+    std::byte* m_data = nullptr;
 };
 
 class Provider
@@ -47,11 +52,11 @@ public:
     MemberBase() = delete;
     MemberBase(Manager& mgr, const char* name);
 
-    void* get(Provider* provider);
-    void* set(Provider* provider);
+    std::byte* get(Provider* provider);
+    std::byte* set(Provider* provider);
 
-    virtual void construct(std::uintptr_t mem) = 0;
-    virtual void destruct(std::uintptr_t mem) = 0;
+    virtual void construct(std::byte* mem) = 0;
+    virtual void destruct(std::byte* mem) = 0;
 
     // Just for debugging
     const char* m_name;
@@ -69,13 +74,13 @@ class Manager
 public:
     void addMember(MemberBase* pMember);
 
-    void* allocate()
+    std::byte* allocate()
     {
-        return new char[m_currentOffset];
+        return new std::byte[m_currentOffset];
     }
 
-    void construct(void *pMem);
-    void destruct(void* pMem);
+    void construct(std::byte* pMem);
+    void destruct(std::byte* pMem);
 
     MemberBase::Links m_fakeHead;
     MemberBase* m_pTail = static_cast<MemberBase*>(&m_fakeHead);
@@ -109,12 +114,12 @@ public:
         return val;
     }
 
-    virtual void construct(std::uintptr_t mem)
+    virtual void construct(std::byte* mem)
     {
-        new(reinterpret_cast<char*>(mem)) T();
+        new(mem) T();
     }
 
-    virtual void destruct(std::uintptr_t mem)
+    virtual void destruct(std::byte* mem)
     {
         reinterpret_cast<T*>(mem)->~T();
     }
@@ -133,21 +138,19 @@ void Manager::addMember(MemberBase* pMember)
     m_pTail = pMember;
 }
 
-void Manager::construct(void* pMem)
+void Manager::construct(std::byte* pMem)
 {
     for (MemberBase *p=m_fakeHead.m_pNext; p; p = p->m_pNext)
     {
-        auto mem = reinterpret_cast<std::uintptr_t>(pMem);
-        p->construct(mem);
+        p->construct(pMem);
     }
 }
 
-void Manager::destruct(void* pMem)
+void Manager::destruct(std::byte* pMem)
 {
     for (MemberBase *p=m_pTail; p->m_pPrev; p=p->m_pPrev)
     {
-        auto mem = reinterpret_cast<std::uintptr_t>(pMem);
-        p->destruct(mem);
+        p->destruct(pMem);
     }
 }
 
@@ -157,7 +160,7 @@ MemberBase::MemberBase(Manager &mgr, const char* name) : m_name(name)
 }
 
 // NOTE: perhaps badly named!
-void* MemberBase::get(Provider* provider)
+std::byte* MemberBase::get(Provider* provider)
 {
     PerProviderData& ppd = provider->m_perProviderData;
     if (!ppd.m_data) [[unlikely]]
@@ -166,7 +169,7 @@ void* MemberBase::get(Provider* provider)
         ppd.m_mgr.construct(ppd.m_data);
     }
 
-    return (char*)ppd.m_data + m_offset;
+    return ppd.m_data + m_offset;
 }
 
 class AClass
