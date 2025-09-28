@@ -7,22 +7,24 @@
 using namespace std;
 
 class Manager;
-class MemberBase;
 
+template <typename T>
 struct DLinkedListNode
 {
-    MemberBase *m_pPrev = nullptr;
-    MemberBase *m_pNext = nullptr;
+    T *m_pPrev = nullptr;
+    T *m_pNext = nullptr;
 };
 
-class MemberBase : public DLinkedListNode
+class MemberBase : public DLinkedListNode<MemberBase>
 {
 public:
+    using Links = DLinkedListNode<MemberBase>;
+
     MemberBase() = delete;
     MemberBase(Manager& mgr, const char* name);
 
 protected:
-    std::size_t m_align;
+    std::size_t m_align = 0;
 
 private:
     const char* m_name;
@@ -43,7 +45,7 @@ class Manager
 {
 public:
     void addMember(MemberBase* pMember);
-    DLinkedListNode m_fakeHead;
+    MemberBase::Links m_fakeHead;
     MemberBase* m_pTail = static_cast<MemberBase*>(&m_fakeHead);
 };
 
