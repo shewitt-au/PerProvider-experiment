@@ -3,13 +3,34 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 
 #include <iostream>
 
 using namespace std;
 
 class Manager;
+
+class PerProviderData
+{
+public:
+    PerProviderData() = delete;
+  
+    PerProviderData(Manager& mgr) : m_mgr(mgr)
+    {
+    }
+
+    Manager& m_mgr;
+    void* m_data = nullptr;
+};
+
+class Provider
+{
+public:
+    Provider() = delete;
+    Provider(Manager& mgr) : m_perProviderData(mgr) {}
+
+    PerProviderData m_perProviderData;
+};
 
 template <typename T>
 struct DLinkedListNode
@@ -25,6 +46,9 @@ public:
 
     MemberBase() = delete;
     MemberBase(Manager& mgr, const char* name);
+
+    void* get(Provider* provider);
+    void* set(Provider* provider);
 
     virtual void construct(std::uintptr_t mem) = 0;
     virtual void destruct(std::uintptr_t mem) = 0;
@@ -44,14 +68,19 @@ class Manager
 {
 public:
     void addMember(MemberBase* pMember);
-    void construct();
-    void destruct();
+
+    void* allocate()
+    {
+        return new char[m_currentOffset];
+    }
+
+    void construct(void *pMem);
+    void destruct(void* pMem);
 
     MemberBase::Links m_fakeHead;
     MemberBase* m_pTail = static_cast<MemberBase*>(&m_fakeHead);
 
     std::uintptr_t m_currentOffset = 0;
-    std::shared_ptr<char[]> m_pMemory;
 };
 
 template <typename T>
@@ -68,6 +97,18 @@ public:
         mgr.m_currentOffset += sizeof(T);
     }
 
+    T& get(Provider* provider)
+    {
+        return *(T*)MemberBase::get(provider);
+    }
+
+    T& set(Provider* provider, T newval)
+    {
+        auto &val = *(T*)MemberBase::get(provider);
+        val = newval;
+        return val;
+    }
+
     virtual void construct(std::uintptr_t mem)
     {
         new(reinterpret_cast<char*>(mem)) T();
@@ -76,11 +117,6 @@ public:
     virtual void destruct(std::uintptr_t mem)
     {
         reinterpret_cast<T*>(mem)->~T();
-    }
-
-    T* get()
-    {
-        return reinterpret_cast<T*>(m_offset);
     }
 
 private:
@@ -97,29 +133,40 @@ void Manager::addMember(MemberBase* pMember)
     m_pTail = pMember;
 }
 
-void Manager::construct()
+void Manager::construct(void* pMem)
 {
-    m_pMemory = std::shared_ptr<char[]>(new char[m_currentOffset]);
-
     for (MemberBase *p=m_fakeHead.m_pNext; p; p = p->m_pNext)
     {
-        p->m_offset += reinterpret_cast<std::intptr_t>(m_pMemory.get());
-        p->construct(p->m_offset);
-        cout << p->m_name << endl;
+        auto mem = reinterpret_cast<std::uintptr_t>(pMem);
+        p->construct(mem);
     }
 }
 
-void Manager::destruct()
+void Manager::destruct(void* pMem)
 {
     for (MemberBase *p=m_pTail; p->m_pPrev; p=p->m_pPrev)
     {
-        p->destruct(reinterpret_cast<std::uintptr_t>(p));
+        auto mem = reinterpret_cast<std::uintptr_t>(pMem);
+        p->destruct(mem);
     }
 }
 
 MemberBase::MemberBase(Manager &mgr, const char* name) : m_name(name)
 {
     mgr.addMember(this);
+}
+
+// NOTE: perhaps badly named!
+void* MemberBase::get(Provider* provider)
+{
+    PerProviderData& ppd = provider->m_perProviderData;
+    if (!ppd.m_data) [[unlikely]]
+    {
+        ppd.m_data = ppd.m_mgr.allocate();
+        ppd.m_mgr.construct(ppd.m_data);
+    }
+
+    return (char*)ppd.m_data + m_offset;
 }
 
 class AClass
@@ -164,8 +211,16 @@ public:
 int main()
 {
     Test t;
-    t.m_mgr.construct();
-    t.m_mgr.destruct();
+    Provider p1(t.m_mgr);
+    t.b.set(&p1, 1);
+    cout << t.b.get(&p1) << endl;
+    Provider p2(t.m_mgr);
+    t.b.set(&p2, 2);
+    cout << t.b.get(&p1) << endl;
+    cout << t.b.get(&p2) << endl;
+
+    //t.m_mgr.construct();
+    //t.m_mgr.destruct();
 
     cout << "sizeof(Member) = " << sizeof(Member<char>) << endl;
 
