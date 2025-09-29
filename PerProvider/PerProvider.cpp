@@ -322,7 +322,10 @@ public:
         cout << "e = " << e.get(provider).m_name << endl;
     }
 
+    // We need one of these
     Manager m_manager;
+
+    // These need to reference it
     PerProvider<char> a{ m_manager, "a" };
     PerProvider<int> b{ m_manager, "b" };
     PerProvider<double> c{ m_manager, "c" };
