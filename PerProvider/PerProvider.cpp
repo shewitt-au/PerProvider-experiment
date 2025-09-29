@@ -315,11 +315,11 @@ public:
     Manager m_manager;
 
     // These need to reference it
-    PerProvider<char> a{ m_manager};
-    PerProvider<int> b{ m_manager};
-    PerProvider<double> c{ m_manager};
-    PerProvider<AClass> d{ m_manager};
-    PerProvider<BClass> e{ m_manager};
+    PerProvider<char>   a{m_manager};
+    PerProvider<int>    b{m_manager};
+    PerProvider<double> c{m_manager};
+    PerProvider<AClass> d{m_manager};
+    PerProvider<BClass> e{m_manager};
 };
 
 int main()
