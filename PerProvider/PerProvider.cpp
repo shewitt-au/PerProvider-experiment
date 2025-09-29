@@ -126,10 +126,6 @@ public:
 protected:
     Manager* m_pManager; // No choice but to store here.
     std::size_t m_offset = 0;
-
-    // There two just for degubbing
-    std::size_t m_size;
-    std::size_t m_align;
 };
 
 /*
@@ -237,10 +233,6 @@ std::byte* PerProviderBase::get(Provider* provider)
 template <typename T>
 PerProvider<T>::PerProvider(Manager& mgr, const char* name) : PerProviderBase(mgr, name)
 {
-    // Just for debugging
-    m_size = sizeof(T);
-    m_align = alignof(T);
-
     mgr.m_currentOffset = alignUp(mgr.m_currentOffset, alignof(T));
     m_offset = mgr.m_currentOffset;
     mgr.m_currentOffset += sizeof(T);
