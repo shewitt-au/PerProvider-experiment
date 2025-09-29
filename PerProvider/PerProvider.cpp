@@ -47,8 +47,8 @@ private:
 template <typename T>
 struct DLinkedListNode
 {
-    T *m_pPrev = nullptr;
-    T *m_pNext = nullptr;
+    T *m_pPrev;
+    T *m_pNext;
 };
 
 class MemberBase : public DLinkedListNode<MemberBase>
