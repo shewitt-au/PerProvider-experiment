@@ -15,12 +15,12 @@ class PerProviderData
 {
 public:
     PerProviderData() = delete;
-    PerProviderData(Manager& mgr) : m_mgr(mgr) {}
+    PerProviderData(Manager& mgr) : m_manager(mgr) {}
     ~PerProviderData();
 
     void allocate();
 
-    Manager& m_mgr;
+    Manager& m_manager;
     std::unique_ptr<std::byte[]> m_data;
 };
 
@@ -102,12 +102,12 @@ public:
 
 PerProviderData::~PerProviderData()
 {
-    m_mgr.destruct_all(m_data.get());
+    m_manager.destruct_all(m_data.get());
 }
 
 void PerProviderData::allocate()
 {
-    m_data = std::make_unique<std::byte[]>(m_mgr.getMemorySize());
+    m_data = std::make_unique<std::byte[]>(m_manager.getMemorySize());
 }
 
 void Manager::addMember(MemberBase* pMember)
@@ -150,7 +150,7 @@ std::byte* MemberBase::get(Provider* provider)
     if (!ppd.m_data) [[unlikely]]
     {
         ppd.allocate();
-        ppd.m_mgr.construct_all(ppd.m_data.get());
+        ppd.m_manager.construct_all(ppd.m_data.get());
     }
 
     return ppd.m_data.get()+m_offset;
@@ -234,27 +234,27 @@ public:
 class Test
 {
 public:
-    Manager m_mgr;
-    Member<char> a{ m_mgr, "a" };
-    Member<int> b{ m_mgr, "b" };
-    Member<double> c{ m_mgr, "c" };
-    Member<AClass> d{ m_mgr, "d" };
-    Member<BClass> e{ m_mgr, "e" };
+    Manager m_manager;
+    Member<char> a{ m_manager, "a" };
+    Member<int> b{ m_manager, "b" };
+    Member<double> c{ m_manager, "c" };
+    Member<AClass> d{ m_manager, "d" };
+    Member<BClass> e{ m_manager, "e" };
 };
 
 int main()
 {
     Test t;
-    Provider p1(t.m_mgr);
+    Provider p1(t.m_manager);
     t.b.set(&p1, 1);
     cout << t.b.get(&p1) << endl;
-    Provider p2(t.m_mgr);
+    Provider p2(t.m_manager);
     t.b.set(&p2, 2);
     cout << t.b.get(&p1) << endl;
     cout << t.b.get(&p2) << endl;
 
-    //t.m_mgr.construct();
-    //t.m_mgr.destruct();
+    //t.m_manager.construct();
+    //t.m_manager.destruct();
 
     cout << "sizeof(Member) = " << sizeof(Member<char>) << endl;
 
