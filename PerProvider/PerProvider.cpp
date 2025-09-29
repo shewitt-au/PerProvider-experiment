@@ -5,8 +5,7 @@
 #include <cstdint>
 #include <memory>
 
-#include <iostream>
-
+#include <iostream> // For debugging
 using namespace std;
 
 class Manager;
@@ -265,8 +264,6 @@ int main()
     t.b.set(&p2, 2);
     cout << t.b.get(&p1) << endl;
     cout << t.b.get(&p2) << endl;
-
-    cout << "sizeof(Member) = " << sizeof(Member<char>) << endl;
 
     return 0;
 }
