@@ -11,12 +11,12 @@ using namespace std;
 
 class Manager;
 
-class PerProviderData
+class PerProviderDataWrapper
 {
 public:
-    PerProviderData() = delete;
-    PerProviderData(Manager& mgr) : m_manager(mgr) {}
-    ~PerProviderData();
+    PerProviderDataWrapper() = delete;
+    PerProviderDataWrapper(Manager& mgr) : m_manager(mgr) {}
+    ~PerProviderDataWrapper();
 
     bool createDataIfNeeded();
     std::byte* getData() const
@@ -33,15 +33,15 @@ class Provider
 {
 public:
     Provider() = delete;
-    Provider(Manager& mgr) : m_perProviderData(mgr) {}
+    Provider(Manager& mgr) : m_perProviderDataWrapper(mgr) {}
 
-    PerProviderData& getPerProviderData()
+    PerProviderDataWrapper& getPerProviderDataWrapper()
     {
-        return m_perProviderData;
+        return m_perProviderDataWrapper;
     }
 
 private:
-    PerProviderData m_perProviderData;
+    PerProviderDataWrapper m_perProviderDataWrapper;
 };
 
 template <typename T>
@@ -111,12 +111,12 @@ public:
     std::uintptr_t m_currentOffset = 0;
 };
 
-PerProviderData::~PerProviderData()
+PerProviderDataWrapper::~PerProviderDataWrapper()
 {
     m_manager.destruct_all(m_data.get());
 }
 
-bool PerProviderData::createDataIfNeeded()
+bool PerProviderDataWrapper::createDataIfNeeded()
 {
     if (m_data) [[likely]]
         return false;
@@ -164,7 +164,7 @@ MemberBase::MemberBase(Manager &mgr, const char* name) : m_name(name)
 // NOTE: perhaps badly named!
 std::byte* MemberBase::get(Provider* provider)
 {
-    PerProviderData& ppd = provider->getPerProviderData();
+    PerProviderDataWrapper& ppd = provider->getPerProviderDataWrapper();
     ppd.createDataIfNeeded();
     return ppd.getData()+m_offset;
 }
@@ -265,9 +265,6 @@ int main()
     t.b.set(&p2, 2);
     cout << t.b.get(&p1) << endl;
     cout << t.b.get(&p2) << endl;
-
-    //t.m_manager.construct();
-    //t.m_manager.destruct();
 
     cout << "sizeof(Member) = " << sizeof(Member<char>) << endl;
 
