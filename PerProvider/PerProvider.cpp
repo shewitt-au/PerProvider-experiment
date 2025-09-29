@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 #include <iostream>
 
@@ -18,7 +19,7 @@ public:
     ~PerProviderData();
 
     Manager& m_mgr;
-    std::byte* m_data = nullptr;
+    std::unique_ptr<std::byte[]> m_data;
 };
 
 class Provider
@@ -86,7 +87,7 @@ class Manager
 public:
     void addMember(MemberBase* pMember);
 
-    std::byte* allocate();
+    std::unique_ptr<std::byte[]> allocate();
 
     void construct_all(std::byte* pMem);
     void destruct_all(std::byte* pMem);
@@ -99,8 +100,7 @@ public:
 
 PerProviderData::~PerProviderData()
 {
-    m_mgr.destruct_all(m_data);
-    m_data = nullptr;
+    m_mgr.destruct_all(m_data.get());
 }
 
 void Manager::addMember(MemberBase* pMember)
@@ -110,9 +110,9 @@ void Manager::addMember(MemberBase* pMember)
     m_pTail = pMember;
 }
 
-std::byte* Manager::allocate()
+std::unique_ptr<std::byte[]> Manager::allocate()
 {
-    return new std::byte[m_currentOffset];
+    return std::make_unique<std::byte[]>(m_currentOffset);
 }
 
 void Manager::construct_all(std::byte* pMem)
@@ -143,10 +143,10 @@ std::byte* MemberBase::get(Provider* provider)
     if (!ppd.m_data) [[unlikely]]
     {
         ppd.m_data = ppd.m_mgr.allocate();
-        ppd.m_mgr.construct_all(ppd.m_data);
+        ppd.m_mgr.construct_all(ppd.m_data.get());
     }
 
-    return ppd.m_data + m_offset;
+    return ppd.m_data.get()+m_offset;
 }
 
 template <typename T>

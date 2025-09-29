@@ -127,6 +127,9 @@
   <ItemGroup>
     <ClCompile Include="PerProvider.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="manager.hpp" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
