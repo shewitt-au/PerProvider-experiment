@@ -113,15 +113,12 @@ public:
     using Links = PerProviderBaseLinkNode<PerProviderBase>;
 
     PerProviderBase() = delete;
-    PerProviderBase(Manager& mgr, const char* name);
+    PerProviderBase(Manager& mgr);
 
     std::byte* get(Provider* provider);
 
     virtual void construct(std::byte* memBase) = 0;
     virtual void destruct(std::byte* memBase) = 0;
-
-    // Just for debugging
-    const char* m_name;
 
 protected:
     Manager* m_pManager; // No choice but to store here.
@@ -135,7 +132,7 @@ template <typename T>
 class PerProvider : public PerProviderBase
 {
 public:
-    PerProvider(Manager& mgr, const char* name);
+    PerProvider(Manager& mgr);
 
     T& get(Provider* provider);
     T& set(Provider* provider, T newval);
@@ -216,7 +213,7 @@ void Manager::destruct_all(std::byte* pMem)
     }
 }
 
-PerProviderBase::PerProviderBase(Manager &mgr, const char* name) : m_name(name)
+PerProviderBase::PerProviderBase(Manager &mgr)
 {
     m_pManager = &mgr;
     mgr.addMember(this);
@@ -231,7 +228,7 @@ std::byte* PerProviderBase::get(Provider* provider)
 }
 
 template <typename T>
-PerProvider<T>::PerProvider(Manager& mgr, const char* name) : PerProviderBase(mgr, name)
+PerProvider<T>::PerProvider(Manager& mgr) : PerProviderBase(mgr)
 {
     mgr.m_currentOffset = alignUp(mgr.m_currentOffset, alignof(T));
     m_offset = mgr.m_currentOffset;
@@ -318,11 +315,11 @@ public:
     Manager m_manager;
 
     // These need to reference it
-    PerProvider<char> a{ m_manager, "a" };
-    PerProvider<int> b{ m_manager, "b" };
-    PerProvider<double> c{ m_manager, "c" };
-    PerProvider<AClass> d{ m_manager, "d" };
-    PerProvider<BClass> e{ m_manager, "e" };
+    PerProvider<char> a{ m_manager};
+    PerProvider<int> b{ m_manager};
+    PerProvider<double> c{ m_manager};
+    PerProvider<AClass> d{ m_manager};
+    PerProvider<BClass> e{ m_manager};
 };
 
 int main()
