@@ -18,6 +18,8 @@ public:
     PerProviderData(Manager& mgr) : m_mgr(mgr) {}
     ~PerProviderData();
 
+    void allocate();
+
     Manager& m_mgr;
     std::unique_ptr<std::byte[]> m_data;
 };
@@ -55,7 +57,7 @@ public:
     // Just for debugging
     const char* m_name;
 
-    std::uintptr_t m_offset = 0;
+    std::size_t m_offset = 0;
 
 protected:
     // There two just for degubbing
@@ -87,7 +89,7 @@ class Manager
 public:
     void addMember(MemberBase* pMember);
 
-    std::unique_ptr<std::byte[]> allocate();
+    std::size_t getMemorySize() const;
 
     void construct_all(std::byte* pMem);
     void destruct_all(std::byte* pMem);
@@ -103,6 +105,11 @@ PerProviderData::~PerProviderData()
     m_mgr.destruct_all(m_data.get());
 }
 
+void PerProviderData::allocate()
+{
+    m_data = std::make_unique<std::byte[]>(m_mgr.getMemorySize());
+}
+
 void Manager::addMember(MemberBase* pMember)
 {
     m_pTail->m_pNext = pMember;
@@ -110,9 +117,9 @@ void Manager::addMember(MemberBase* pMember)
     m_pTail = pMember;
 }
 
-std::unique_ptr<std::byte[]> Manager::allocate()
+std::size_t Manager::getMemorySize() const
 {
-    return std::make_unique<std::byte[]>(m_currentOffset);
+    return m_currentOffset;
 }
 
 void Manager::construct_all(std::byte* pMem)
@@ -142,7 +149,7 @@ std::byte* MemberBase::get(Provider* provider)
     PerProviderData& ppd = provider->m_perProviderData;
     if (!ppd.m_data) [[unlikely]]
     {
-        ppd.m_data = ppd.m_mgr.allocate();
+        ppd.allocate();
         ppd.m_mgr.construct_all(ppd.m_data.get());
     }
 
