@@ -17,7 +17,7 @@ public:
     PerProviderDataWrapper(Manager& mgr) : m_manager(mgr) {}
     ~PerProviderDataWrapper();
 
-    bool createDataIfNeeded();
+    void createDataIfNeeded();
     std::byte* getData() const
     {
         return m_data.get();
@@ -115,16 +115,13 @@ PerProviderDataWrapper::~PerProviderDataWrapper()
     m_manager.destruct_all(m_data.get());
 }
 
-bool PerProviderDataWrapper::createDataIfNeeded()
+void PerProviderDataWrapper::createDataIfNeeded()
 {
     if (m_data) [[likely]]
-        return false;
+        return;
 
     m_data = std::make_unique<std::byte[]>(m_manager.getMemorySize());
     m_manager.construct_all(m_data.get());
-
-    
-    return true;
 }
 
 void Manager::addMember(MemberBase* pMember)
