@@ -72,8 +72,8 @@ public:
 
 protected:
     // There two just for degubbing
-    std::size_t m_size = 0;
-    std::size_t m_align = 0;
+    std::size_t m_size;
+    std::size_t m_align;
 };
 
 template <typename T>
@@ -199,7 +199,7 @@ void Member<T>::construct(std::byte* memBase)
 {
     // NOTE: 'memBase' is the base of the entire memory block!
     //  We add the offset to get to our location.
-    new(memBase + m_offset) T();
+    new(memBase+m_offset) T();
 }
 
 template <typename T>
@@ -207,7 +207,7 @@ void Member<T>::destruct(std::byte* memBase)
 {
     // NOTE: 'memBase' is the base of the entire memory block!
     //  We add the offset to get to our location.
-    reinterpret_cast<T*>(memBase + m_offset)->~T();
+    reinterpret_cast<T*>(memBase+m_offset)->~T();
 }
 
 // ------ Testing code ------ //
