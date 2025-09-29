@@ -18,8 +18,13 @@ public:
     PerProviderData(Manager& mgr) : m_manager(mgr) {}
     ~PerProviderData();
 
-    void allocate();
+    bool createDataIfNeeded();
+    std::byte* getData() const
+    {
+        return m_data.get();
+    }
 
+private:
     Manager& m_manager;
     std::unique_ptr<std::byte[]> m_data;
 };
@@ -30,6 +35,12 @@ public:
     Provider() = delete;
     Provider(Manager& mgr) : m_perProviderData(mgr) {}
 
+    PerProviderData& getPerProviderData()
+    {
+        return m_perProviderData;
+    }
+
+private:
     PerProviderData m_perProviderData;
 };
 
@@ -105,9 +116,16 @@ PerProviderData::~PerProviderData()
     m_manager.destruct_all(m_data.get());
 }
 
-void PerProviderData::allocate()
+bool PerProviderData::createDataIfNeeded()
 {
+    if (m_data) [[likely]]
+        return false;
+
     m_data = std::make_unique<std::byte[]>(m_manager.getMemorySize());
+    m_manager.construct_all(m_data.get());
+
+    
+    return true;
 }
 
 void Manager::addMember(MemberBase* pMember)
@@ -146,14 +164,9 @@ MemberBase::MemberBase(Manager &mgr, const char* name) : m_name(name)
 // NOTE: perhaps badly named!
 std::byte* MemberBase::get(Provider* provider)
 {
-    PerProviderData& ppd = provider->m_perProviderData;
-    if (!ppd.m_data) [[unlikely]]
-    {
-        ppd.allocate();
-        ppd.m_manager.construct_all(ppd.m_data.get());
-    }
-
-    return ppd.m_data.get()+m_offset;
+    PerProviderData& ppd = provider->getPerProviderData();
+    ppd.createDataIfNeeded();
+    return ppd.getData()+m_offset;
 }
 
 template <typename T>
