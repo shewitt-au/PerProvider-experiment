@@ -44,18 +44,23 @@ class Manager;
 class PerProviderDataWrapper
 {
 public:
-    PerProviderDataWrapper() = delete;
-    PerProviderDataWrapper(Manager& mgr) : m_manager(mgr) {}
+    PerProviderDataWrapper() = default;
     ~PerProviderDataWrapper();
 
-    void createDataIfNeeded();
+    void createDataIfNeeded(Manager *manager);
+
+    void setManager(Manager *manager)
+    {
+        m_pManager = manager;
+    }
+
     std::byte* getData() const
     {
         return m_data.get();
     }
 
 private:
-    Manager& m_manager;
+    Manager* m_pManager;
     std::unique_ptr<std::byte[]> m_data;
 };
 
@@ -65,8 +70,7 @@ private:
 class Provider
 {
 public:
-    Provider() = delete;
-    Provider(Manager& mgr) : m_perProviderDataWrapper(mgr) {}
+    Provider() = default;
 
     PerProviderDataWrapper& getPerProviderDataWrapper()
     {
@@ -119,9 +123,10 @@ public:
     // Just for debugging
     const char* m_name;
 
+protected:
+    Manager* m_pManager; // No choice but to store here.
     std::size_t m_offset = 0;
 
-protected:
     // There two just for degubbing
     std::size_t m_size;
     std::size_t m_align;
@@ -159,10 +164,10 @@ private:
 class Manager
 {
 public:
+    Manager() = default;
+
     void addMember(PerProviderBase* pMember);
-
     std::size_t getMemorySize() const;
-
     void construct_all(std::byte* pMem);
     void destruct_all(std::byte* pMem);
 
@@ -174,18 +179,17 @@ public:
 
 PerProviderDataWrapper::~PerProviderDataWrapper()
 {
-    m_manager.destruct_all(m_data.get());
+    m_pManager->destruct_all(m_data.get());
 }
 
-// --- End of class declarations --- //
-
-void PerProviderDataWrapper::createDataIfNeeded()
+void PerProviderDataWrapper::createDataIfNeeded(Manager* manager)
 {
     if (m_data) [[likely]]
         return;
 
-    m_data = std::make_unique<std::byte[]>(m_manager.getMemorySize());
-    m_manager.construct_all(m_data.get());
+    m_pManager = manager;
+    m_data = std::make_unique<std::byte[]>(m_pManager->getMemorySize());
+    manager->construct_all(m_data.get());
 }
 
 void Manager::addMember(PerProviderBase* pMember)
@@ -218,6 +222,7 @@ void Manager::destruct_all(std::byte* pMem)
 
 PerProviderBase::PerProviderBase(Manager &mgr, const char* name) : m_name(name)
 {
+    m_pManager = &mgr;
     mgr.addMember(this);
 }
 
@@ -225,7 +230,7 @@ PerProviderBase::PerProviderBase(Manager &mgr, const char* name) : m_name(name)
 std::byte* PerProviderBase::get(Provider* provider)
 {
     PerProviderDataWrapper& ppd = provider->getPerProviderDataWrapper();
-    ppd.createDataIfNeeded();
+    ppd.createDataIfNeeded(m_pManager);
     return ppd.getData()+m_offset;
 }
 
@@ -283,10 +288,10 @@ public:
 
     ~AClass()
     {
-        cout << "~" << m_name << endl;
+        cout << "Destruct - " << m_name << endl;
     }
 
-    const char* m_name = "AClass()";
+    const char* m_name = "AClass::AClass()";
 };
 
 class BClass
@@ -299,15 +304,24 @@ public:
 
     ~BClass()
     {
-        cout << "~" << m_name << endl;
+        cout << "Destruct - " << m_name << endl;
     }
 
-    const char* m_name = "BClass()";
+    const char* m_name = "BClass::BClass()";
 };
 
 class Test
 {
 public:
+    void print(Provider *provider)
+    {
+        cout << "a = " << a.get(provider) << endl;
+        cout << "b = " << b.get(provider) << endl;
+        cout << "c = " << c.get(provider) << endl;
+        cout << "d = " << d.get(provider).m_name << endl;
+        cout << "e = " << e.get(provider).m_name << endl;
+    }
+
     Manager m_manager;
     PerProvider<char> a{ m_manager, "a" };
     PerProvider<int> b{ m_manager, "b" };
@@ -318,14 +332,11 @@ public:
 
 int main()
 {
+    Provider p1;
+    Provider p2;
     Test t;
-    Provider p1(t.m_manager);
-    t.b.set(&p1, 1);
-    cout << t.b.get(&p1) << endl;
-    Provider p2(t.m_manager);
-    t.b.set(&p2, 2);
-    cout << t.b.get(&p1) << endl;
-    cout << t.b.get(&p2) << endl;
+    t.print(&p1);
+    t.print(&p2);
 
     return 0;
 }
